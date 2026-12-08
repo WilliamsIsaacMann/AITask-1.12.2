@@ -230,59 +230,163 @@ public final class CommandRunner
 
     private static String item(EntityPlayerMP player, String rest) throws Exception
     {
-        String[] head = rest.split("\\s+", 3);
-        if (head.length < 2)
+        String[] parts = rest.split("\\s+", 4);
+        if (parts.length < 2)
         {
-            return "error: usage: item <get|set> <hand|offhand|slot> [snbt]";
+            return "error: usage: item <get|set|list> <self|hand|offhand|selector> [slot] [snbt]";
         }
-        String op = head[0].toLowerCase(Locale.ROOT);
-        String where = head[1];
-        ItemStack current;
-        if ("hand".equals(where))
+        String op = parts[0].toLowerCase(Locale.ROOT);
+        String target = parts[1];
+        if ("hand".equals(target) || "offhand".equals(target))
         {
-            current = player.getHeldItemMainhand();
+            boolean hand = "hand".equals(target);
+            ItemStack current = hand ? player.getHeldItemMainhand() : player.getHeldItemOffhand();
+            if ("get".equals(op))
+            {
+                return current.isEmpty() ? "empty" : current.writeToNBT(new NBTTagCompound()).toString();
+            }
+            if ("set".equals(op) && parts.length > 3)
+            {
+                ItemStack stack = new ItemStack(JsonToNBT.getTagFromJson(parts[3]));
+                player.setHeldItem(hand ? net.minecraft.util.EnumHand.MAIN_HAND : net.minecraft.util.EnumHand.OFF_HAND, stack);
+                player.inventoryContainer.detectAndSendChanges();
+                return "ok";
+            }
+            return "error: usage: item <get|set> " + target + " [snbt]";
         }
-        else if ("offhand".equals(where))
+
+        Entity entity;
+        if ("self".equals(target))
         {
-            current = player.getHeldItemOffhand();
+            entity = player;
         }
         else
         {
-            int slot = Integer.parseInt(where);
-            if (slot < 0 || slot >= player.inventory.mainInventory.size())
+            List<Entity> matched = EntitySelector.matchEntities(player, target, Entity.class);
+            if (matched.size() != 1)
             {
-                return "error: slot out of range 0-" + (player.inventory.mainInventory.size() - 1);
+                return "error: selector matched " + matched.size() + " entities, need exactly 1";
             }
-            current = player.inventory.mainInventory.get(slot);
+            entity = matched.get(0);
+        }
+
+        String slotText = parts.length > 2 ? parts[2] : "";
+        String value = parts.length > 3 ? parts[3] : null;
+
+        net.minecraftforge.items.IItemHandler handler = entity.getCapability(net.minecraftforge.items.CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, null);
+        if (handler != null)
+        {
+            if ("list".equals(op))
+            {
+                return listSlots(handler.getSlots(), handler::getStackInSlot);
+            }
+            int slot = Integer.parseInt(slotText);
+            if (slot < 0 || slot >= handler.getSlots())
+            {
+                return "error: slot out of range 0-" + (handler.getSlots() - 1);
+            }
+            if ("get".equals(op))
+            {
+                ItemStack stack = handler.getStackInSlot(slot);
+                return stack.isEmpty() ? "empty" : stack.writeToNBT(new NBTTagCompound()).toString();
+            }
+            if ("set".equals(op) && value != null)
+            {
+                handler.setStackInSlot(slot, new ItemStack(JsonToNBT.getTagFromJson(value)));
+                return "ok";
+            }
+            return "error: usage: item set <target> <slot> <snbt>";
+        }
+
+        if (entity instanceof net.minecraft.inventory.IInventory)
+        {
+            net.minecraft.inventory.IInventory inventory = (net.minecraft.inventory.IInventory) entity;
+            if ("list".equals(op))
+            {
+                return listSlots(inventory.getSizeInventory(), inventory::getStackInSlot);
+            }
+            int slot = Integer.parseInt(slotText);
+            if (slot < 0 || slot >= inventory.getSizeInventory())
+            {
+                return "error: slot out of range 0-" + (inventory.getSizeInventory() - 1);
+            }
+            if ("get".equals(op))
+            {
+                ItemStack stack = inventory.getStackInSlot(slot);
+                return stack.isEmpty() ? "empty" : stack.writeToNBT(new NBTTagCompound()).toString();
+            }
+            if ("set".equals(op) && value != null)
+            {
+                inventory.setInventorySlotContents(slot, new ItemStack(JsonToNBT.getTagFromJson(value)));
+                return "ok";
+            }
+            return "error: usage: item set <target> <slot> <snbt>";
+        }
+
+        // Fallback: raw Inventory-style NBT list ("Slot" tagged compounds).
+        NBTTagCompound tag = entity.writeToNBT(new NBTTagCompound());
+        NBTTagList inventory = tag.getTagList("Inventory", 10);
+        if ("list".equals(op))
+        {
+            StringBuilder out = new StringBuilder();
+            for (int i = 0; i < inventory.tagCount(); i++)
+            {
+                NBTTagCompound entry = inventory.getCompoundTagAt(i);
+                out.append(entry.getByte("Slot")).append('=').append(entry.getString("id")).append(" x").append(entry.getByte("Count")).append("; ");
+            }
+            return truncate(out.length() == 0 ? "inventory empty" : out.toString());
+        }
+        int slot = Integer.parseInt(slotText);
+        int index = -1;
+        for (int i = 0; i < inventory.tagCount(); i++)
+        {
+            if (inventory.getCompoundTagAt(i).getByte("Slot") == (byte) slot)
+            {
+                index = i;
+                break;
+            }
         }
         if ("get".equals(op))
         {
-            return current.isEmpty() ? "empty" : current.writeToNBT(new NBTTagCompound()).toString();
+            if (index < 0) return "empty";
+            return new ItemStack(inventory.getCompoundTagAt(index)).writeToNBT(new NBTTagCompound()).toString();
         }
-        if ("set".equals(op))
+        if ("set".equals(op) && value != null)
         {
-            if (head.length < 3)
+            NBTTagCompound entry = JsonToNBT.getTagFromJson(value);
+            entry.setByte("Slot", (byte) slot);
+            if (index >= 0)
             {
-                return "error: missing snbt";
-            }
-            NBTTagCompound compound = JsonToNBT.getTagFromJson(head[2]);
-            ItemStack stack = new ItemStack(compound);
-            if ("hand".equals(where))
-            {
-                player.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND, stack);
-            }
-            else if ("offhand".equals(where))
-            {
-                player.setHeldItem(net.minecraft.util.EnumHand.OFF_HAND, stack);
+                inventory.set(index, entry);
             }
             else
             {
-                player.inventory.mainInventory.set(Integer.parseInt(where), stack);
+                inventory.appendTag(entry);
             }
-            player.inventoryContainer.detectAndSendChanges();
+            tag.setTag("Inventory", inventory);
+            entity.readFromNBT(tag);
             return "ok";
         }
-        return "error: unknown item op " + op;
+        return "error: usage: item set <target> <slot> <snbt>";
+    }
+
+    private interface SlotGetter
+    {
+        ItemStack get(int slot);
+    }
+
+    private static String listSlots(int size, SlotGetter getter)
+    {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < size; i++)
+        {
+            ItemStack stack = getter.get(i);
+            if (stack != null && !stack.isEmpty())
+            {
+                out.append(i).append('=').append(stack.getDisplayName()).append(" x").append(stack.getCount()).append("; ");
+            }
+        }
+        return truncate(out.length() == 0 ? "inventory empty" : out.toString());
     }
 
     private static String file(EntityPlayerMP player, String rest) throws Exception

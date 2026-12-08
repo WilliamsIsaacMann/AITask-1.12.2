@@ -24,7 +24,7 @@ public final class AiPrompt
             + "nbt get|set|remove|merge self <path> [snbt] - player NBT, e.g. nbt get self Inventory[0]\n"
             + "nbt get|set|remove|merge block <x> <y> <z> <path> [snbt] - block entity NBT\n"
             + "nbt get|set|remove|merge entity <selector> <path> [snbt] - entity NBT, e.g. nbt set entity @e[type=zombie,limit=1] CustomName \"\\\"Bob\\\"\"\n"
-            + "item get|set hand|offhand|<slot 0-35> [snbt] - item stack NBT in the player inventory\n"
+            + "item get|set|list <self|hand|offhand|selector> [slot] [snbt] - item stacks in ANY entity inventory (list shows non-empty slots), e.g. item list @e[type=chest_minecart,limit=1]\n"
             + "file list|read|write|append|delete <path> [content] - files in the world's aitask_files folder, for saving data between steps\n"
             + "A bare line is treated as a normal command, e.g. 'give @p diamond 3'.\n"
             + "You compose everything yourself from these primitives. Example: to hand back the inventory as shulkers, read 'nbt get self Inventory', build a shulker box item NBT with BlockEntityTag:{Items:[...]} yourself, and 'run give @p purple_shulker_box 1 0 {BlockEntityTag:{Items:[...]}}'. Use 'file write' to stage large NBT between steps.\n\n"
