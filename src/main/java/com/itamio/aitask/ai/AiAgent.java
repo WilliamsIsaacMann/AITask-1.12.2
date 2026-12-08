@@ -17,6 +17,12 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.text.TextComponentString;
 
+/**
+ * Text-protocol agent loop. The model is asked for exactly one JSON object per
+ * turn: {"command":"..."} to run one /command line or {"done":true,...} when
+ * finished. This works on every OpenAI-compatible endpoint (no native tool
+ * calling needed) and keeps the message history to plain user/assistant turns.
+ */
 public final class AiAgent
 {
     private static final ExecutorService EXEC = Executors.newSingleThreadExecutor(runnable -> {
@@ -63,11 +69,11 @@ public final class AiAgent
         AiClient client = new AiClient();
         JsonArray messages = new JsonArray();
         messages.add(message("system", AiPrompt.systemPrompt(player)));
-        messages.add(message("user", prompt));
-        JsonArray tools = buildTools();
+        messages.add(message("user", "GOAL: " + prompt));
         chat(server, player, "\u00a7b[AI] \u00a77task: \u00a7f" + shorten(prompt, 120));
 
         int step = 0;
+        int invalidReplies = 0;
         while (true)
         {
             if (AITaskConfig.maxSteps > 0 && step >= AITaskConfig.maxSteps)
@@ -77,42 +83,42 @@ public final class AiAgent
             }
             step++;
             messages = maybeCompact(server, player, client, messages);
-            JsonObject response = client.chat(messages, tools);
+            JsonObject response = client.chat(messages, null);
             JsonArray choices = response.getAsJsonArray("choices");
             if (choices == null || choices.size() == 0)
             {
                 chat(server, player, "\u00a7c[AI] empty response from model");
                 return;
             }
-            JsonObject message = choices.get(0).getAsJsonObject().getAsJsonObject("message");
-            String content = message.has("content") && !message.get("content").isJsonNull()
-                ? message.get("content").getAsString() : "";
-            if (!content.isEmpty())
+            JsonObject choice = choices.get(0).getAsJsonObject().getAsJsonObject("message");
+            String content = choice.has("content") && !choice.get("content").isJsonNull()
+                ? choice.get("content").getAsString() : "";
+            messages.add(message("assistant", content));
+
+            JsonObject action = parseAction(content);
+            if (action == null)
             {
-                chat(server, player, "\u00a7b[AI] \u00a7f" + content);
-            }
-            messages.add(normalizeAssistant(message, content));
-            if (!message.has("tool_calls") || message.get("tool_calls").isJsonNull())
-            {
-                return;
-            }
-            for (JsonElement element : message.getAsJsonArray("tool_calls"))
-            {
-                JsonObject call = element.getAsJsonObject();
-                String id = call.get("id").getAsString();
-                JsonObject function = call.getAsJsonObject("function");
-                String commandLine = "";
-                try
+                invalidReplies++;
+                if (!content.isEmpty())
                 {
-                    JsonObject args = new JsonParser().parse(function.get("arguments").getAsString()).getAsJsonObject();
-                    commandLine = args.get("command").getAsString();
+                    chat(server, player, "\u00a7b[AI] \u00a7f" + shorten(content, 300));
                 }
-                catch (Exception ignored)
+                if (invalidReplies >= 3)
                 {
+                    chat(server, player, "\u00a7c[AI] the model keeps replying without a JSON action, stopping.");
+                    return;
                 }
+                messages.add(message("user", "Invalid reply. Answer with exactly one JSON object: {\"command\":\"<one /command line>\"} to act, or {\"done\":true,\"summary\":\"...\"} when the goal is complete."));
+                continue;
+            }
+            invalidReplies = 0;
+
+            if (action.has("command") && !action.get("command").isJsonNull())
+            {
+                String commandLine = action.get("command").getAsString();
                 if (commandLine.trim().isEmpty())
                 {
-                    messages.add(toolMessage(id, "error: empty command"));
+                    messages.add(message("user", "TOOL RESULT: error: empty command"));
                     continue;
                 }
                 chat(server, player, "\u00a77[AI] \u00a7e/command " + commandLine);
@@ -121,8 +127,38 @@ public final class AiAgent
                 {
                     chat(server, player, "\u00a78  -> " + shorten(result, 200));
                 }
-                messages.add(toolMessage(id, result));
+                messages.add(message("user", "TOOL RESULT: " + result));
+                continue;
             }
+
+            String summary = action.has("summary") && !action.get("summary").isJsonNull()
+                ? action.get("summary").getAsString() : "done";
+            chat(server, player, "\u00a7b[AI] \u00a7f" + summary);
+            return;
+        }
+    }
+
+    /** Extracts the first JSON object from the reply, tolerating code fences or prose around it. */
+    private static JsonObject parseAction(String content)
+    {
+        if (content == null)
+        {
+            return null;
+        }
+        int start = content.indexOf('{');
+        int end = content.lastIndexOf('}');
+        if (start < 0 || end <= start)
+        {
+            return null;
+        }
+        try
+        {
+            JsonElement parsed = new JsonParser().parse(content.substring(start, end + 1));
+            return parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
+        }
+        catch (Exception e)
+        {
+            return null;
         }
     }
 
@@ -130,94 +166,8 @@ public final class AiAgent
     {
         JsonObject message = new JsonObject();
         message.addProperty("role", role);
-        message.addProperty("content", content);
+        message.addProperty("content", content == null ? "" : content);
         return message;
-    }
-
-    private static JsonObject toolMessage(String id, String content)
-    {
-        JsonObject message = new JsonObject();
-        message.addProperty("role", "tool");
-        message.addProperty("tool_call_id", id);
-        message.addProperty("content", content);
-        return message;
-    }
-
-    private static JsonArray buildTools()
-    {
-        JsonObject command = new JsonObject();
-        command.addProperty("type", "string");
-        command.addProperty("description", "One /command line to execute, e.g. 'kit save main' or 'give @p diamond 1'.");
-
-        JsonObject properties = new JsonObject();
-        properties.add("command", command);
-
-        JsonArray required = new JsonArray();
-        required.add("command");
-
-        JsonObject parameters = new JsonObject();
-        parameters.addProperty("type", "object");
-        parameters.add("properties", properties);
-        parameters.add("required", required);
-
-        JsonObject function = new JsonObject();
-        function.addProperty("name", "run_command");
-        function.addProperty("description", "Run one Minecraft command through the /command tool and return its output.");
-        function.add("parameters", parameters);
-
-        JsonObject tool = new JsonObject();
-        tool.addProperty("type", "function");
-        tool.add("function", function);
-
-        JsonArray tools = new JsonArray();
-        tools.add(tool);
-        return tools;
-    }
-
-    private static String runTool(MinecraftServer server, EntityPlayerMP player, String commandLine)
-    {
-        CompletableFuture<String> future = new CompletableFuture<String>();
-        server.addScheduledTask(() -> {
-            try
-            {
-                future.complete(CommandRunner.execute(player, commandLine));
-            }
-            catch (Throwable t)
-            {
-                future.completeExceptionally(t);
-            }
-        });
-        try
-        {
-            return future.get(AITaskConfig.timeoutSeconds, TimeUnit.SECONDS);
-        }
-        catch (Exception e)
-        {
-            return "error: " + e.getMessage();
-        }
-    }
-
-    private static void chat(MinecraftServer server, EntityPlayerMP player, String text)
-    {
-        server.addScheduledTask(() -> {
-            try
-            {
-                player.sendMessage(new TextComponentString(text));
-            }
-            catch (Throwable ignored)
-            {
-            }
-        });
-    }
-
-    private static String shorten(String text, int max)
-    {
-        if (text == null)
-        {
-            return "";
-        }
-        String oneLine = text.replace('\n', ' ');
-        return oneLine.length() > max ? oneLine.substring(0, max) + "..." : oneLine;
     }
 
     private static JsonArray maybeCompact(MinecraftServer server, EntityPlayerMP player, AiClient client, JsonArray messages)
@@ -233,7 +183,7 @@ public final class AiAgent
             return messages;
         }
         int cut = messages.size() - keep;
-        while (cut < messages.size() && "tool".equals(role(messages.get(cut).getAsJsonObject())))
+        if (cut % 2 == 1)
         {
             cut++;
         }
@@ -293,73 +243,63 @@ public final class AiAgent
         return chars / 4;
     }
 
-    private static String role(JsonObject message)
-    {
-        return message.has("role") ? message.get("role").getAsString() : "";
-    }
-
-    private static String stringValue(JsonObject object, String key)
-    {
-        return object.has(key) && !object.get(key).isJsonNull() ? object.get(key).getAsString() : "";
-    }
-
     private static String renderTranscript(JsonArray messages)
     {
         StringBuilder out = new StringBuilder();
         for (JsonElement element : messages)
         {
             JsonObject message = element.getAsJsonObject();
-            String role = role(message);
-            if ("tool".equals(role))
-            {
-                out.append("[tool result] ").append(shorten(stringValue(message, "content"), 500)).append('\n');
-            }
-            else if (message.has("tool_calls") && !message.get("tool_calls").isJsonNull())
-            {
-                out.append("[assistant] ").append(shorten(stringValue(message, "content"), 300)).append('\n');
-                for (JsonElement call : message.getAsJsonArray("tool_calls"))
-                {
-                    JsonObject function = call.getAsJsonObject().getAsJsonObject("function");
-                    out.append("[tool call] ").append(function.get("name").getAsString()).append(' ')
-                        .append(shorten(function.get("arguments").getAsString(), 300)).append('\n');
-                }
-            }
-            else
-            {
-                out.append('[').append(role).append("] ").append(shorten(stringValue(message, "content"), 1000)).append('\n');
-            }
+            String role = message.has("role") ? message.get("role").getAsString() : "";
+            String content = message.has("content") && !message.get("content").isJsonNull()
+                ? message.get("content").getAsString() : "";
+            out.append('[').append(role).append("] ").append(shorten(content, 800)).append('\n');
         }
         return out.toString();
     }
 
-    /**
-     * Echoes the assistant turn back to the API in a canonical shape: content is
-     * always a string (never null) and tool calls carry only id/type/function.
-     * Some upstreams reject a null content or unknown extra fields with a 400.
-     */
-    private static JsonObject normalizeAssistant(JsonObject message, String content)
+    private static String runTool(MinecraftServer server, EntityPlayerMP player, String commandLine)
     {
-        JsonObject assistant = new JsonObject();
-        assistant.addProperty("role", "assistant");
-        assistant.addProperty("content", content == null ? "" : content);
-        if (message.has("tool_calls") && !message.get("tool_calls").isJsonNull())
-        {
-            JsonArray calls = new JsonArray();
-            for (JsonElement element : message.getAsJsonArray("tool_calls"))
+        CompletableFuture<String> future = new CompletableFuture<String>();
+        server.addScheduledTask(() -> {
+            try
             {
-                JsonObject call = element.getAsJsonObject();
-                JsonObject function = call.getAsJsonObject("function");
-                JsonObject normalizedFunction = new JsonObject();
-                normalizedFunction.addProperty("name", function.get("name").getAsString());
-                normalizedFunction.addProperty("arguments", function.get("arguments").getAsString());
-                JsonObject normalizedCall = new JsonObject();
-                normalizedCall.addProperty("id", call.get("id").getAsString());
-                normalizedCall.addProperty("type", "function");
-                normalizedCall.add("function", normalizedFunction);
-                calls.add(normalizedCall);
+                future.complete(CommandRunner.execute(player, commandLine));
             }
-            assistant.add("tool_calls", calls);
+            catch (Throwable t)
+            {
+                future.completeExceptionally(t);
+            }
+        });
+        try
+        {
+            return future.get(AITaskConfig.timeoutSeconds, TimeUnit.SECONDS);
         }
-        return assistant;
+        catch (Exception e)
+        {
+            return "error: " + e.getMessage();
+        }
+    }
+
+    private static void chat(MinecraftServer server, EntityPlayerMP player, String text)
+    {
+        server.addScheduledTask(() -> {
+            try
+            {
+                player.sendMessage(new TextComponentString(text));
+            }
+            catch (Throwable ignored)
+            {
+            }
+        });
+    }
+
+    private static String shorten(String text, int max)
+    {
+        if (text == null)
+        {
+            return "";
+        }
+        String oneLine = text.replace('\n', ' ');
+        return oneLine.length() > max ? oneLine.substring(0, max) + "..." : oneLine;
     }
 }

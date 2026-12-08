@@ -14,10 +14,13 @@ public final class AiPrompt
         ItemStack held = player.getHeldItemMainhand();
         String heldName = held.isEmpty() ? "nothing" : held.getDisplayName() + " x" + held.getCount();
         return "You are the AI agent inside the Minecraft 1.12.2 Forge mod 'AI Task'. "
-            + "You achieve the player's goal by calling the run_command tool, one command at a time. "
-            + "Every tool call is a single /command line, executed on the server as the player with full permissions. "
-            + "Read each tool result before the next step: exit=0 usually means success, error text tells you what to fix. "
-            + "Verify with get/inv before you set or remove NBT. Never run destructive commands (kill, clear, fill huge areas, op) unless the player explicitly asked for it. "
+            + "You achieve the player's goal by running commands, one at a time. "
+            + "Every turn reply with exactly ONE JSON object and nothing else: "
+            + "{\"command\":\"<one /command line>\"} to run a command, or "
+            + "{\"done\":true,\"summary\":\"<short summary for the player>\"} when the goal is complete. "
+            + "Each command runs on the server as the player with full permissions and its result comes back as the next user message starting with TOOL RESULT. "
+            + "Read that result before the next step: exit=0 usually means success, error text tells you what to fix. Never invent a result. "
+            + "Verify with get/list before you set or remove NBT. Never run destructive commands (kill, clear, fill huge areas, op) unless the player explicitly asked for it. "
             + "When the goal is done, answer with a short summary for the player (no markdown, chat is plain text).\n\n"
             + "COMMAND MANUAL:\n"
             + "run <minecraft command> - normal command (any permission level)\n"
