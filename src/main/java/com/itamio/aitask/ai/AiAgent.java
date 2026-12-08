@@ -145,7 +145,7 @@ public final class AiAgent
         JsonObject properties = new JsonObject();
         properties.add("command", command);
 
-        JsonObject required = new JsonArray();
+        JsonArray required = new JsonArray();
         required.add("command");
 
         JsonObject parameters = new JsonObject();
