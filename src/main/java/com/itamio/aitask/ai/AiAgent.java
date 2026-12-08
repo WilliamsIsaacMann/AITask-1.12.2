@@ -91,7 +91,7 @@ public final class AiAgent
             {
                 chat(server, player, "\u00a7b[AI] \u00a7f" + content);
             }
-            messages.add(message);
+            messages.add(normalizeAssistant(message, content));
             if (!message.has("tool_calls") || message.get("tool_calls").isJsonNull())
             {
                 return;
@@ -330,5 +330,36 @@ public final class AiAgent
             }
         }
         return out.toString();
+    }
+
+    /**
+     * Echoes the assistant turn back to the API in a canonical shape: content is
+     * always a string (never null) and tool calls carry only id/type/function.
+     * Some upstreams reject a null content or unknown extra fields with a 400.
+     */
+    private static JsonObject normalizeAssistant(JsonObject message, String content)
+    {
+        JsonObject assistant = new JsonObject();
+        assistant.addProperty("role", "assistant");
+        assistant.addProperty("content", content == null ? "" : content);
+        if (message.has("tool_calls") && !message.get("tool_calls").isJsonNull())
+        {
+            JsonArray calls = new JsonArray();
+            for (JsonElement element : message.getAsJsonArray("tool_calls"))
+            {
+                JsonObject call = element.getAsJsonObject();
+                JsonObject function = call.getAsJsonObject("function");
+                JsonObject normalizedFunction = new JsonObject();
+                normalizedFunction.addProperty("name", function.get("name").getAsString());
+                normalizedFunction.addProperty("arguments", function.get("arguments").getAsString());
+                JsonObject normalizedCall = new JsonObject();
+                normalizedCall.addProperty("id", call.get("id").getAsString());
+                normalizedCall.addProperty("type", "function");
+                normalizedCall.add("function", normalizedFunction);
+                calls.add(normalizedCall);
+            }
+            assistant.add("tool_calls", calls);
+        }
+        return assistant;
     }
 }
