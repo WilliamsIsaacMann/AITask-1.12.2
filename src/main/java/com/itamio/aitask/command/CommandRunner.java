@@ -13,6 +13,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.JsonToNBT;
 import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
@@ -292,7 +293,8 @@ public final class CommandRunner
             }
             if ("set".equals(op) && value != null)
             {
-                handler.setStackInSlot(slot, new ItemStack(JsonToNBT.getTagFromJson(value)));
+                handler.extractItem(slot, Integer.MAX_VALUE, false);
+                handler.insertItem(slot, new ItemStack(JsonToNBT.getTagFromJson(value)), false);
                 return "ok";
             }
             return "error: usage: item set <target> <slot> <snbt>";
