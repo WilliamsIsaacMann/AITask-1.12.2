@@ -9,7 +9,7 @@ public final class AITaskConfig
     public static Configuration config;
 
     public static String apiKey = "";
-    public static String baseUrl = "https://opencode.ai/zen/v1";
+    public static String baseUrl = "https://opencode.ai/inference/go/openai/v1";
     public static String model = "subq-savant-1.4-free";
     public static String reasoningEffort = "high";
     public static int maxSteps = 0;
@@ -29,7 +29,7 @@ public final class AITaskConfig
         config = new Configuration(file);
         config.load();
         apiKey = config.getString("apiKey", "ai", "", "API key for the OpenAI-compatible endpoint. Empty = OPENCODE_API_KEY env var, else the public free-tier key.");
-        baseUrl = config.getString("baseUrl", "ai", "https://opencode.ai/zen/v1", "OpenAI-compatible base URL (without /chat/completions).");
+        baseUrl = config.getString("baseUrl", "ai", "https://opencode.ai/inference/go/openai/v1", "OpenAI-compatible base URL (without /chat/completions).");
         model = config.getString("model", "ai", "subq-savant-1.4-free", "Model id sent to the endpoint.");
         reasoningEffort = config.getString("reasoningEffort", "ai", "high", "reasoning_effort sent when the endpoint supports it. Empty = do not send.");
         maxSteps = config.getInt("maxSteps", "ai", 0, 0, 1000000, "Safety cap for the agent loop. 0 = unlimited: the AI keeps going until it stops calling tools (goal reached).");

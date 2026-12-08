@@ -27,8 +27,7 @@ import com.itamio.aitask.nbt.NbtPath;
  *   nbt get|set|remove block &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;path&gt; [snbt]
  *   nbt get|set|remove entity &lt;selector&gt; &lt;path&gt; [snbt]
  *   item get|set hand|offhand|&lt;slot&gt; [snbt]
- *   kit save|list|give|command &lt;name&gt; [1|2]
- *   inv
+ *   file list|read|write|append|delete &lt;path&gt; [content]
  * Bare lines are treated as normal commands.
  */
 public final class CommandRunner
@@ -67,10 +66,8 @@ public final class CommandRunner
                     return nbt(player, rest);
                 case "item":
                     return item(player, rest);
-                case "kit":
-                    return kit(player, rest);
-                case "inv":
-                    return inventory(player);
+                case "file":
+                    return file(player, rest);
                 default:
                     return run(player, text);
             }
@@ -213,6 +210,21 @@ public final class CommandRunner
             NBTBase parsed = JsonToNBT.getTagFromJson(value);
             return NbtPath.set(tag, path, parsed) ? "ok" : "error: could not set " + path;
         }
+        if ("merge".equals(op))
+        {
+            if (value == null)
+            {
+                return "error: missing value";
+            }
+            NBTTagCompound parsed = JsonToNBT.getTagFromJson(value);
+            NBTBase existing = NbtPath.get(tag, path);
+            if (existing instanceof NBTTagCompound)
+            {
+                ((NBTTagCompound) existing).merge(parsed);
+                return "merged";
+            }
+            return NbtPath.set(tag, path, parsed) ? "created" : "error: could not set " + path;
+        }
         return "error: unknown nbt op " + op;
     }
 
@@ -273,66 +285,36 @@ public final class CommandRunner
         return "error: unknown item op " + op;
     }
 
-    private static String kit(EntityPlayerMP player, String rest) throws Exception
+    private static String file(EntityPlayerMP player, String rest) throws Exception
     {
-        String[] parts = rest.split("\\s+");
-        if (parts.length < 2 && !"list".equals(parts[0]))
+        String[] head = rest.split("\\s+", 3);
+        if (head.length < 1 || head[0].isEmpty())
         {
-            return "error: usage: kit <save|give|command> <name> [1|2] | kit list";
+            return "error: usage: file <list|read|write|append|delete> <path> [content]";
         }
-        String op = parts[0].toLowerCase(Locale.ROOT);
+        String op = head[0].toLowerCase(Locale.ROOT);
+        FileStorage storage = new FileStorage(new java.io.File(player.world.getSaveHandler().getWorldDirectory(), "aitask_files"));
         if ("list".equals(op))
         {
-            return truncate(String.join(", ", KitStorage.list(player.world)));
+            return truncate(storage.list());
         }
-        String name = parts[1];
-        if ("save".equals(op))
+        if (head.length < 2)
         {
-            int count = KitStorage.save(player, name);
-            return "saved kit '" + name + "' with " + count + " stacks";
+            return "error: missing path";
         }
-        NBTTagCompound kit = KitStorage.load(player.world, name);
-        if (kit == null)
+        String path = head[1];
+        if ("read".equals(op))
         {
-            return "error: no kit named '" + name + "'";
+            return truncate(storage.read(path));
         }
-        int shulkers = parts.length > 2 ? Integer.parseInt(parts[2]) : 0;
-        if (shulkers == 0)
+        if ("delete".equals(op))
         {
-            int stacks = kit.getTagList("Items", 10).tagCount();
-            shulkers = stacks > 27 ? 2 : 1;
+            return storage.delete(path);
         }
-        if ("command".equals(op))
+        if ("write".equals(op) || "append".equals(op))
         {
-            return truncate(String.join("\n", KitStorage.giveCommands(kit, shulkers)));
+            return storage.write(path, head.length > 2 ? head[2] : "", "append".equals(op));
         }
-        if ("give".equals(op))
-        {
-            int given = 0;
-            for (ItemStack shulker : KitStorage.buildShulkers(kit, shulkers))
-            {
-                if (!player.addItemStackToInventory(shulker))
-                {
-                    player.entityDropItem(shulker, 0.5F);
-                }
-                given++;
-            }
-            return "gave " + given + " shulker box(es)";
-        }
-        return "error: unknown kit op " + op;
-    }
-
-    private static String inventory(EntityPlayerMP player)
-    {
-        StringBuilder out = new StringBuilder();
-        for (int i = 0; i < player.inventory.mainInventory.size(); i++)
-        {
-            ItemStack stack = player.inventory.mainInventory.get(i);
-            if (!stack.isEmpty())
-            {
-                out.append(i).append('=').append(stack.getDisplayName()).append(" x").append(stack.getCount()).append("; ");
-            }
-        }
-        return truncate(out.length() == 0 ? "inventory empty" : out.toString());
+        return "error: unknown file op " + op;
     }
 }

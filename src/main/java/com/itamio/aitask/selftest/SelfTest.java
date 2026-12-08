@@ -1,17 +1,14 @@
 package com.itamio.aitask.selftest;
 
+import java.io.File;
 import java.io.FileWriter;
-import java.util.List;
 
-import com.itamio.aitask.command.KitStorage;
+import com.itamio.aitask.command.FileStorage;
 import com.itamio.aitask.nbt.NbtPath;
 
-import net.minecraft.init.Items;
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.JsonToNBT;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagInt;
-import net.minecraft.nbt.NBTTagList;
 
 /**
  * Headless checks used by the GitHub Actions runtime smoke test:
@@ -48,15 +45,37 @@ public final class SelfTest
             NBTTagCompound parsed = JsonToNBT.getTagFromJson("{display:{Name:\"hi\"}}");
             ok &= check(details, "json nbt", "hi".equals(parsed.getCompoundTag("display").getString("Name")));
 
-            NBTTagCompound kit = new NBTTagCompound();
-            NBTTagList kitItems = new NBTTagList();
-            kitItems.appendTag(new ItemStack(Items.DIAMOND).writeToNBT(new NBTTagCompound()));
-            kit.setTag("Items", kitItems);
-            List<ItemStack> boxes = KitStorage.buildShulkers(kit, 1);
-            ok &= check(details, "kit shulker", boxes.size() == 1
-                && boxes.get(0).getTagCompound().getCompoundTag("BlockEntityTag").getTagList("Items", 10).tagCount() == 1);
-            List<String> give = KitStorage.giveCommands(kit, 1);
-            ok &= check(details, "kit command", give.size() == 1 && give.get(0).startsWith("/give @p minecraft:purple_shulker_box"));
+            File tempDir = new File(System.getProperty("java.io.tmpdir"), "aitask-selftest-" + System.nanoTime());
+            FileStorage storage = new FileStorage(tempDir);
+            ok &= check(details, "file write", "ok (5 bytes)".equals(storage.write("notes/a.txt", "hello", false)));
+            ok &= check(details, "file read", "hello".equals(storage.read("notes/a.txt")));
+            ok &= check(details, "file append", storage.write("notes/a.txt", "!", true).startsWith("ok (6 bytes)"));
+            boolean traversalRejected;
+            try { storage.read("../escape.txt"); traversalRejected = false; }
+            catch (Exception expected) { traversalRejected = true; }
+            ok &= check(details, "file traversal rejected", traversalRejected);
+            ok &= check(details, "file delete", "deleted".equals(storage.delete("notes/a.txt")));
+
+            if (Boolean.getBoolean("aitask.selftest.ai") && !"public".equals(com.itamio.aitask.config.AITaskConfig.resolveApiKey()))
+            {
+                try
+                {
+                    com.google.gson.JsonArray messages = new com.google.gson.JsonArray();
+                    com.google.gson.JsonObject prompt = new com.google.gson.JsonObject();
+                    prompt.addProperty("role", "user");
+                    prompt.addProperty("content", "Reply with the single word PASS.");
+                    messages.add(prompt);
+                    com.google.gson.JsonObject response = new com.itamio.aitask.ai.AiClient().chat(messages, null);
+                    com.google.gson.JsonObject answer = response.getAsJsonArray("choices").get(0).getAsJsonObject().getAsJsonObject("message");
+                    String content = answer.has("content") && !answer.get("content").isJsonNull() ? answer.get("content").getAsString() : "";
+                    ok &= check(details, "ai call", !content.isEmpty());
+                }
+                catch (Throwable t)
+                {
+                    ok = false;
+                    details.append("ai call: ").append(t.getMessage()).append("; ");
+                }
+            }
         }
         catch (Throwable t)
         {

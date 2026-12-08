@@ -49,7 +49,7 @@ jobs:
           mc-runtime-test: forge
           xvfb: 'true'
           cache-mc: 'false'
-          headlessmc-command: '--jvm "-DMcRuntimeGameTest=false -Daitask.selftest=true -Daitask.result=${{ github.workspace }}/aitask-result.txt"'
+          headlessmc-command: '--jvm "-DMcRuntimeGameTest=false -Daitask.selftest=true -Daitask.selftest.ai=true -Daitask.result=${{ github.workspace }}/aitask-result.txt"'
 
       - name: Assert runtime smoke marker
         if: always()

@@ -7,6 +7,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -20,6 +21,7 @@ public class AiClient
     private final String model;
     private final String reasoningEffort;
     private final int timeoutMillis;
+    private final String sessionId = UUID.randomUUID().toString();
 
     public AiClient()
     {
@@ -74,6 +76,8 @@ public class AiClient
         connection.setRequestProperty("Authorization", "Bearer " + this.apiKey);
         connection.setRequestProperty("User-Agent", "opencode/2.1.4");
         connection.setRequestProperty("x-opencode-client", "cli");
+        // opencode-go routes requests by session; without this header it answers 400 MissingSessionID.
+        connection.setRequestProperty("x-opencode-session", this.sessionId);
         byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
         try (OutputStream out = connection.getOutputStream())
         {

@@ -21,18 +21,13 @@ public final class AiPrompt
             + "When the goal is done, answer with a short summary for the player (no markdown, chat is plain text).\n\n"
             + "COMMAND MANUAL:\n"
             + "run <minecraft command> - normal command (any permission level)\n"
-            + "nbt get|set|remove self <path> [snbt] - player NBT, e.g. nbt get self Health\n"
-            + "nbt get|set|remove block <x> <y> <z> <path> [snbt] - block entity NBT\n"
-            + "nbt get|set|remove entity <selector> <path> [snbt] - entity NBT, e.g. nbt set entity @e[type=zombie,limit=1] CustomName \"\\\"Bob\\\"\"\n"
+            + "nbt get|set|remove|merge self <path> [snbt] - player NBT, e.g. nbt get self Inventory[0]\n"
+            + "nbt get|set|remove|merge block <x> <y> <z> <path> [snbt] - block entity NBT\n"
+            + "nbt get|set|remove|merge entity <selector> <path> [snbt] - entity NBT, e.g. nbt set entity @e[type=zombie,limit=1] CustomName \"\\\"Bob\\\"\"\n"
             + "item get|set hand|offhand|<slot 0-35> [snbt] - item stack NBT in the player inventory\n"
-            + "kit save <name> - copy the player's inventory into a kit\n"
-            + "kit list - list saved kits\n"
-            + "kit give <name> [1|2] - give the kit back as 1 or 2 shulker boxes\n"
-            + "kit command <name> [1|2] - return the equivalent /give command string(s)\n"
-            + "inv - list the player's non-empty inventory slots\n"
+            + "file list|read|write|append|delete <path> [content] - files in the world's aitask_files folder, for saving data between steps\n"
             + "A bare line is treated as a normal command, e.g. 'give @p diamond 3'.\n"
-            + "Examples: 'kit save main' then 'kit give main 2'; 'nbt get self Inventory[0]'; "
-            + "'run summon zombie ~ ~1 ~ {CustomName:\"Bob\"}'.\n\n"
+            + "You compose everything yourself from these primitives. Example: to hand back the inventory as shulkers, read 'nbt get self Inventory', build a shulker box item NBT with BlockEntityTag:{Items:[...]} yourself, and 'run give @p purple_shulker_box 1 0 {BlockEntityTag:{Items:[...]}}'. Use 'file write' to stage large NBT between steps.\n\n"
             + "PLAYER CONTEXT: name=" + player.getName()
             + ", dimension=" + player.dimension
             + ", position=" + player.getPosition().getX() + " " + player.getPosition().getY() + " " + player.getPosition().getZ()
