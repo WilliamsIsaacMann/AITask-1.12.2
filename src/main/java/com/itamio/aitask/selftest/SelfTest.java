@@ -9,6 +9,7 @@ import com.itamio.aitask.nbt.NbtPath;
 import net.minecraft.nbt.JsonToNBT;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagInt;
+import net.minecraft.nbt.NBTTagList;
 
 /**
  * Headless checks used by the GitHub Actions runtime smoke test:
