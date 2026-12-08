@@ -1,0 +1,14 @@
+[{
+  "modid": "aitask",
+  "name": "AI Task",
+  "description": "/aitask: describe what you want in chat and an AI agent explores Minecraft, runs commands through the /command tool and reports back in chat.",
+  "version": "${version}",
+  "mcversion": "${mcversion}",
+  "url": "",
+  "updateUrl": "",
+  "authorList": ["Itamio"],
+  "credits": "",
+  "logoFile": "",
+  "screenshots": [],
+  "dependencies": []
+}]
