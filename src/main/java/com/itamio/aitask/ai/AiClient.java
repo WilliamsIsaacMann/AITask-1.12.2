@@ -25,7 +25,7 @@ public class AiClient
 
     public AiClient()
     {
-        this.baseUrl = AITaskConfig.baseUrl == null ? "" : AITaskConfig.baseUrl.trim();
+        this.baseUrl = AITaskConfig.resolveBaseUrl();
         this.apiKey = AITaskConfig.resolveApiKey();
         this.model = AITaskConfig.model;
         this.reasoningEffort = AITaskConfig.reasoningEffort;
@@ -77,7 +77,10 @@ public class AiClient
         connection.setRequestProperty("User-Agent", "opencode/2.1.4");
         connection.setRequestProperty("x-opencode-client", "cli");
         // opencode-go routes requests by session; without this header it answers 400 MissingSessionID.
-        connection.setRequestProperty("x-opencode-session", this.sessionId);
+        if (url.contains("/inference/go/"))
+        {
+            connection.setRequestProperty("x-opencode-session", this.sessionId);
+        }
         byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
         try (OutputStream out = connection.getOutputStream())
         {

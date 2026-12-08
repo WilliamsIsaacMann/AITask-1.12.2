@@ -1,0 +1,85 @@
+# AI Task (`aitask`)
+
+An AI agent inside Minecraft 1.12.2 Forge. Type `/aitask <what you want>` in chat and the agent explores your world, runs commands through its `/command` tool, and reports back in chat.
+
+```
+/aitask make me a shulker box full of 64-stacks of totems enchanted with curse of vanishing
+```
+
+The agent loop runs on the server, shows each `[AI]` message and `/command` line in chat when it finishes, and keeps going until it reports the goal as done (or hits an error). Long conversations are summarized automatically at half of the model's context window.
+
+## Commands
+
+| Command | Description |
+| --- | --- |
+| `/aitask <goal>` | Start an AI task. One task runs at a time. |
+| `/aitask model [id]` | Show or set the model id (saved to config). |
+| `/aitask endpoint [go\|zen\|url]` | Show or set the endpoint (saved to config). |
+| `/command <...>` | The general-purpose tool the AI uses (also available to players). |
+
+### `/command` primitives
+
+```
+run <minecraft command>                        normal command, full permissions, @s = you
+nbt get|set|remove|merge self <path> [snbt]     player NBT (dot path, [index] for lists)
+nbt get|set|remove|merge block <x> <y> <z> <path> [snbt]
+nbt get|set|remove|merge entity <selector> <path> [snbt]
+item get|set|list <self|hand|offhand|selector> [slot] [snbt]
+file list|read|write|append|delete <path> [content]   sandboxed to <world>/aitask_files
+```
+
+A bare line is treated as a normal Minecraft command. The AI composes everything from these primitives - no task-specific commands.
+
+## Chat length
+
+Chat input is raised to 32,000 characters. Messages longer than the vanilla server limit are sent through the mod's own packet (both client and server need the mod); slash-prefixed text is executed as a command, anything else is broadcast as chat.
+
+## Configuration (`config/aitask.cfg`)
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `provider` | `opencode-go` | `opencode-go` (`https://opencode.ai/inference/go/openai/v1`), `zen` (`https://opencode.ai/zen/v1`) or `custom` (uses `baseUrl`). |
+| `baseUrl` | go URL | Endpoint used when `provider=custom`. |
+| `model` | `subq-savant-1.4-free` | Any model id the endpoint serves. Zen free models (e.g. `big-pickle`) rotate periodically. |
+| `apiKey` | empty | Your key. Empty falls back to the resolution order below. |
+| `reasoningEffort` | `high` | `reasoning_effort` sent when supported (retried without it on HTTP 400). Empty disables. |
+| `maxSteps` | `0` | Safety cap for the agent loop. `0` = unlimited. |
+| `timeoutSeconds` | `120` | HTTP and tool timeout. |
+| `contextLimit` | `128000` | Context window in tokens; history is summarized at half. `0` disables. |
+| `compactKeepMessages` | `12` | Recent messages kept verbatim after a summary. |
+| `commandPermissionLevel` | `2` | Permission level for `/aitask` and `/command` (0-4). |
+| `showToolResults` | `false` | Print a one-line result after each AI command. |
+| `maxPromptLength` | `32000` | Longest accepted chat message / prompt. |
+
+### API key resolution order
+
+1. `apiKey` in `config/aitask.cfg`
+2. `OPENCODE_API_KEY` environment variable
+3. `OPENCODE_ZEN_API_KEY` environment variable
+4. The `opencode` account stored by the opencode CLI on this machine (`auth.json`)
+5. The public free-tier key
+
+With `provider=zen`, free models work without any key. For OpenCode Go (or paid models) put your key in the config file or an environment variable - never in a world or a datapack.
+
+### Getting a key
+
+- Use your **opencode Zen account/key** from https://opencode.ai (model ids such as `big-pickle` are free).
+- Use an **OpenCode Go** key with `provider=opencode-go` and the model you subscribed to (e.g. `subq-savant-1.4-free`).
+
+Nothing about your key is stored by the mod: it is read from the places above at request time.
+
+## Privacy
+
+Prompts, command results and NBT snippets are sent to the endpoint you configure so the model can decide the next step. Files the AI writes live in `<world>/aitask_files/`. No telemetry, no bundled keys.
+
+## Build
+
+```
+gradle build
+```
+
+Output: `build/libs/aitask-<version>.jar`. Requires Forge 14.23.5.2838 for Minecraft 1.12.2.
+
+## License
+
+MIT
