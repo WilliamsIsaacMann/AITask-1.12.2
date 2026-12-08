@@ -12,7 +12,7 @@ public final class AITaskConfig
     public static String baseUrl = "https://opencode.ai/zen/v1";
     public static String model = "subq-savant-1.4-free";
     public static String reasoningEffort = "high";
-    public static int maxSteps = 12;
+    public static int maxSteps = 0;
     public static int timeoutSeconds = 120;
     public static int commandPermissionLevel = 2;
     public static boolean showToolResults = false;
@@ -30,7 +30,7 @@ public final class AITaskConfig
         baseUrl = config.getString("baseUrl", "ai", "https://opencode.ai/zen/v1", "OpenAI-compatible base URL (without /chat/completions).");
         model = config.getString("model", "ai", "subq-savant-1.4-free", "Model id sent to the endpoint.");
         reasoningEffort = config.getString("reasoningEffort", "ai", "high", "reasoning_effort sent when the endpoint supports it. Empty = do not send.");
-        maxSteps = config.getInt("maxSteps", "ai", 12, 1, 50, "Maximum agent loop iterations.");
+        maxSteps = config.getInt("maxSteps", "ai", 0, 0, 1000000, "Safety cap for the agent loop. 0 = unlimited: the AI keeps going until it stops calling tools (goal reached).");
         timeoutSeconds = config.getInt("timeoutSeconds", "ai", 120, 10, 600, "HTTP and tool timeout.");
         commandPermissionLevel = config.getInt("commandPermissionLevel", "general", 2, 0, 4, "Permission level required for /aitask and /command.");
         showToolResults = config.getBoolean("showToolResults", "general", false, "Show a one-line tool result after each /command the AI runs.");

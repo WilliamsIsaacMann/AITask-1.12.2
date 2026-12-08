@@ -67,8 +67,15 @@ public final class AiAgent
         JsonArray tools = buildTools();
         chat(server, player, "\u00a7b[AI] \u00a77task: \u00a7f" + shorten(prompt, 120));
 
-        for (int step = 0; step < AITaskConfig.maxSteps; step++)
+        int step = 0;
+        while (true)
         {
+            if (AITaskConfig.maxSteps > 0 && step >= AITaskConfig.maxSteps)
+            {
+                chat(server, player, "\u00a7e[AI] stopped after " + AITaskConfig.maxSteps + " steps.");
+                return;
+            }
+            step++;
             JsonObject response = client.chat(messages, tools);
             JsonArray choices = response.getAsJsonArray("choices");
             if (choices == null || choices.size() == 0)
@@ -116,7 +123,6 @@ public final class AiAgent
                 messages.add(toolMessage(id, result));
             }
         }
-        chat(server, player, "\u00a7e[AI] stopped after " + AITaskConfig.maxSteps + " steps.");
     }
 
     private static JsonObject message(String role, String content)
