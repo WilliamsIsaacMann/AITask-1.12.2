@@ -17,6 +17,8 @@ public final class AITaskConfig
     public static int commandPermissionLevel = 2;
     public static boolean showToolResults = false;
     public static int maxPromptLength = 32000;
+    public static int contextLimit = 128000;
+    public static int compactKeepMessages = 12;
 
     private AITaskConfig()
     {
@@ -35,6 +37,8 @@ public final class AITaskConfig
         commandPermissionLevel = config.getInt("commandPermissionLevel", "general", 2, 0, 4, "Permission level required for /aitask and /command.");
         showToolResults = config.getBoolean("showToolResults", "general", false, "Show a one-line tool result after each /command the AI runs.");
         maxPromptLength = config.getInt("maxPromptLength", "general", 32000, 100, 32000, "Longest chat message / prompt accepted.");
+        contextLimit = config.getInt("contextLimit", "ai", 128000, 0, 10000000, "Model context window in tokens. The history is summarized once it reaches half of this. 0 disables summary compaction.");
+        compactKeepMessages = config.getInt("compactKeepMessages", "ai", 12, 4, 100, "How many recent messages are kept verbatim after a summary.");
         if (config.hasChanged())
         {
             config.save();
