@@ -38,6 +38,10 @@ jobs:
         id: launch
         continue-on-error: true
         uses: headlesshq/mc-runtime-test@5.0.0
+        env:
+          # Optional: add OPENCODE_API_KEY under Settings -> Secrets -> Actions.
+          # Free-tier models work without it; the value is never stored in the repo.
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
         with:
           mc: '1.12.2'
           modloader: forge
