@@ -40,7 +40,13 @@ public final class AITaskConfig
         config.load();
         apiKey = config.getString("apiKey", "ai", "", "API key. Empty = OPENCODE_API_KEY / OPENCODE_ZEN_API_KEY env var, then the opencode account on this machine, then the public free-tier key. Can also be edited in game with /aitask configure.");
         provider = config.getString("provider", "ai", "opencode-go", "Provider id from the built-in catalog (opencode-go, opencode, zen, openai, anthropic, google, deepseek, zai, zhipuai, cline-pass, groq, mistral, xai, moonshotai, openrouter, ollama-cloud, ollama-local, lmstudio) or custom. Edit in game with /aitask configure.");
-        baseUrl = config.getString("baseUrl", "ai", GO_URL, "Base URL override. Empty = the selected provider's built-in URL. Used for custom providers.");
+        baseUrl = config.getString("baseUrl", "ai", "", "Base URL override. Empty = the selected provider's built-in URL. Used for custom providers.");
+        // Migrate the 1.0.x default (the go URL was stored even when the provider preset should win).
+        if (GO_URL.equals(baseUrl) || ZEN_URL.equals(baseUrl))
+        {
+            baseUrl = "";
+            config.get("ai", "baseUrl", "").set("");
+        }
         model = config.getString("model", "ai", "subq-savant-1.4-free", "Model id sent to the endpoint, e.g. subq-savant-1.4-free, gpt-5.4 or claude-sonnet-5-5.");
         reasoningEffort = config.getString("reasoningEffort", "ai", "high", "reasoning_effort sent when the endpoint supports it. Empty = do not send.");
         maxSteps = config.getInt("maxSteps", "ai", 0, 0, 1000000, "Safety cap for the agent loop. 0 = unlimited: the AI keeps going until it stops calling tools (goal reached).");

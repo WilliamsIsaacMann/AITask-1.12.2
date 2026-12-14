@@ -81,6 +81,8 @@ public final class SelfTest
             com.google.gson.JsonObject geminiReply = new com.google.gson.JsonParser().parse(
                 "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"hello from gemini\"}]}}]}").getAsJsonObject();
             ok &= check(details, "extract gemini", "hello from gemini".equals(com.itamio.aitask.ai.AiClient.extractText(geminiReply)));
+            ok &= check(details, "sanitize hides key",
+                !com.itamio.aitask.ai.AiClient.sanitize("GET https://x/v1beta/models/m:generateContent?key=SECRET123 failed").contains("SECRET123"));
 
             if (Boolean.getBoolean("aitask.selftest.ai") && !"public".equals(com.itamio.aitask.config.AITaskConfig.resolveApiKey()))
             {

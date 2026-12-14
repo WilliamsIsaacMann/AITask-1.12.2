@@ -189,7 +189,7 @@ public class AiClient
                 system = system.isEmpty() ? content : system + "\n\n" + content;
                 continue;
             }
-            appendTurn(turns, "assistant".equals(role) ? "assistant" : "user", content);
+            appendAnthropicTurn(turns, "assistant".equals(role) ? "assistant" : "user", content);
         }
         JsonObject body = new JsonObject();
         body.addProperty("model", this.model);
@@ -199,7 +199,10 @@ public class AiClient
             body.addProperty("system", system);
         }
         body.add("messages", turns);
-        return this.post(this.joinUrl("v1/messages"), body, connection -> connection.setRequestProperty("x-api-key", this.apiKey));
+        return this.post(this.joinUrl("v1/messages"), body, connection -> {
+            connection.setRequestProperty("x-api-key", this.apiKey);
+            connection.setRequestProperty("anthropic-version", ANTHROPIC_VERSION);
+        });
     }
 
     // ---------------- Gemini generateContent ----------------
@@ -219,7 +222,7 @@ public class AiClient
                 system = system.isEmpty() ? content : system + "\n\n" + content;
                 continue;
             }
-            appendTurn(contents, "assistant".equals(role) ? "model" : "user", content);
+            appendGeminiTurn(contents, "assistant".equals(role) ? "model" : "user", content);
         }
         JsonObject body = new JsonObject();
         body.add("contents", contents);
@@ -242,44 +245,46 @@ public class AiClient
         });
     }
 
-    /** Adds a text turn, merging it into the previous one when the role repeats (APIs require alternation). */
-    private static void appendTurn(JsonArray turns, String role, String content)
+    /** Anthropic Messages turn: {"role": ..., "content": "..."}; consecutive same-role turns are merged. */
+    private static void appendAnthropicTurn(JsonArray turns, String role, String content)
     {
         if (turns.size() > 0)
         {
             JsonObject last = turns.get(turns.size() - 1).getAsJsonObject();
-            if (last.has("role") && role.equals(last.get("role").getAsString()))
+            if (last.has("role") && role.equals(last.get("role").getAsString()) && last.has("content"))
             {
-                if (last.has("parts"))
-                {
-                    JsonArray parts = last.getAsJsonArray("parts");
-                    JsonObject part = new JsonObject();
-                    part.addProperty("text", content);
-                    parts.add(part);
-                }
-                else
-                {
-                    String merged = (last.has("content") ? last.get("content").getAsString() : "") + "\n\n" + content;
-                    last.addProperty("content", merged.trim());
-                }
+                last.addProperty("content", (last.get("content").getAsString() + "\n\n" + content).trim());
                 return;
             }
         }
         JsonObject turn = new JsonObject();
         turn.addProperty("role", role);
-        if ("model".equals(role) || "user".equals(role))
-        {
-            JsonArray parts = new JsonArray();
-            JsonObject part = new JsonObject();
-            part.addProperty("text", content);
-            parts.add(part);
-            turn.add("parts", parts);
-        }
-        else
-        {
-            turn.addProperty("content", content);
-        }
+        turn.addProperty("content", content);
         turns.add(turn);
+    }
+
+    /** Gemini content turn: {"role": ..., "parts": [{"text": ...}], merging repeated roles into one turn. */
+    private static void appendGeminiTurn(JsonArray contents, String role, String content)
+    {
+        if (contents.size() > 0)
+        {
+            JsonObject last = contents.get(contents.size() - 1).getAsJsonObject();
+            if (last.has("role") && role.equals(last.get("role").getAsString()) && last.has("parts"))
+            {
+                JsonObject part = new JsonObject();
+                part.addProperty("text", content);
+                last.getAsJsonArray("parts").add(part);
+                return;
+            }
+        }
+        JsonObject turn = new JsonObject();
+        turn.addProperty("role", role);
+        JsonArray parts = new JsonArray();
+        JsonObject part = new JsonObject();
+        part.addProperty("text", content);
+        parts.add(part);
+        turn.add("parts", parts);
+        contents.add(turn);
     }
 
     // ---------------- shared plumbing ----------------
@@ -423,6 +428,18 @@ public class AiClient
             throw new HttpStatusException(code, text.toString());
         }
         return new JsonParser().parse(text.toString()).getAsJsonObject();
+    }
+
+    /** Removes API keys that providers or exception messages might embed (e.g. Gemini's ?key= in a URL). */
+    public static String sanitize(String message)
+    {
+        if (message == null)
+        {
+            return "";
+        }
+        String cleaned = message.replaceAll("(?i)((?:api[-_]?key|key|token|authorization)=)[^&\\s\"']+", "$1***");
+        cleaned = cleaned.replaceAll("(?i)(Bearer\\s+)[A-Za-z0-9._\\-]+", "$1***");
+        return cleaned;
     }
 
     private static String urlEncode(String value)

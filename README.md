@@ -72,7 +72,7 @@ The HTTP client speaks three protocols behind one interface:
 | Option | Default | Description |
 | --- | --- | --- |
 | `provider` | `opencode-go` | A provider id from the catalog (`opencode-go`, `opencode`, `zen`, `openai`, `anthropic`, `google`, `deepseek`, `zai`, `zhipuai`, `cline-pass`, `groq`, `mistral`, `xai`, `moonshotai`, `openrouter`, `ollama-cloud`, `ollama-local`, `lmstudio`) or `custom` (uses `baseUrl`). |
-| `baseUrl` | go URL | Overrides the provider preset's URL. Used for custom providers. |
+| `baseUrl` | empty | Overrides the provider preset's URL. Used for custom providers. |
 | `model` | `subq-savant-1.4-free` | Any model id the endpoint serves. Zen free models (e.g. `big-pickle`) rotate periodically. |
 | `apiKey` | empty | Your key. Empty falls back to the resolution order below. |
 | `reasoningEffort` | `high` | `reasoning_effort` sent when supported (retried without it on HTTP 400). Empty disables. |

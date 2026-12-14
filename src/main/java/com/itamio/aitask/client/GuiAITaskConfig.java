@@ -57,7 +57,11 @@ public class GuiAITaskConfig extends GuiScreen
     private GuiTextField baseUrlField;
     private GuiTextField modelField;
     private GuiTextField keyField;
+    /** The actual key while the field only shows a masked echo. */
+    private String realKey;
     private boolean keyVisible;
+    /** Whether the key field accepts editing (only while the eye shows it). */
+    private boolean keyEditable;
 
     private FlatButton saveButton;
     private FlatButton testButton;
@@ -129,7 +133,10 @@ public class GuiAITaskConfig extends GuiScreen
         int keyY = fieldTop + 48;
         this.keyField = new GuiTextField(2, this.fontRenderer, this.fieldX, keyY, this.fieldW - 20, 14);
         this.keyField.setMaxStringLength(512);
-        this.keyField.setText(this.initialKey);
+        this.realKey = this.initialKey;
+        this.keyField.setText(mask(this.realKey));
+        this.keyField.setEnabled(false);
+        this.keyEditable = false;
 
         int buttonY = fieldTop + 72;
         int buttonW = (this.panelW - 16 - 12) / 3;
@@ -245,14 +252,6 @@ public class GuiAITaskConfig extends GuiScreen
         this.fontRenderer.drawString(this.trim(keyLabel, this.fieldW), this.fieldX, this.keyField.y - 9, MUTED);
         this.keyField.drawTextBox();
         this.eyeButton.displayString = this.keyVisible ? "\u25c9" : "\u25cf";
-        if (!this.keyVisible && this.keyField.getText().length() > 0)
-        {
-            // Renders a masked echo over the real (hidden) value.
-            String masked = repeat('\u2022', Math.min(24, this.keyField.getText().length()));
-            int clearY = this.keyField.y + 2;
-            Gui.drawRect(this.keyField.x + 2, clearY, this.keyField.x + this.keyField.width - 2, clearY + 10, 0xFF000000);
-            this.fontRenderer.drawString(masked, this.keyField.x + 4, clearY + 1, TEXT);
-        }
 
         super.drawScreen(mouseX, mouseY, partialTicks);
 
@@ -312,6 +311,21 @@ public class GuiAITaskConfig extends GuiScreen
                 this.sendTest();
                 break;
             case 12:
+                if (this.keyVisible)
+                {
+                    this.realKey = this.keyField.getText();
+                    this.keyField.setText(mask(this.realKey));
+                    this.keyField.setEnabled(false);
+                    this.keyField.setFocused(false);
+                    this.keyEditable = false;
+                }
+                else
+                {
+                    this.keyField.setText(this.realKey);
+                    this.keyField.setEnabled(true);
+                    this.keyField.setFocused(true);
+                    this.keyEditable = true;
+                }
                 this.keyVisible = !this.keyVisible;
                 break;
             case 13:
@@ -333,7 +347,7 @@ public class GuiAITaskConfig extends GuiScreen
         {
             url = "";
         }
-        AITaskMod.NETWORK.sendToServer(new ConfigSavePacket(this.keyField.getText(), selected().id,
+        AITaskMod.NETWORK.sendToServer(new ConfigSavePacket(this.currentKey(), selected().id,
             url, this.modelField.getText()));
     }
 
@@ -343,8 +357,18 @@ public class GuiAITaskConfig extends GuiScreen
         this.status = "Testing connection...";
         this.statusOk = true;
         this.refreshButtonState();
-        AITaskMod.NETWORK.sendToServer(new ConfigTestPacket(this.keyField.getText(), selected().id,
+        AITaskMod.NETWORK.sendToServer(new ConfigTestPacket(this.currentKey(), selected().id,
             this.baseUrlField.getText(), this.modelField.getText()));
+    }
+
+    private String currentKey()
+    {
+        return this.keyVisible ? this.keyField.getText() : this.realKey;
+    }
+
+    private static String mask(String value)
+    {
+        return repeat('\u2022', Math.min(32, value == null ? 0 : value.length()));
     }
 
     /** Called from the network thread's scheduled task when the server answers. */
@@ -360,9 +384,18 @@ public class GuiAITaskConfig extends GuiScreen
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException
     {
         super.mouseClicked(mouseX, mouseY, mouseButton);
-        this.baseUrlField.mouseClicked(mouseX, mouseY, mouseButton);
-        this.modelField.mouseClicked(mouseX, mouseY, mouseButton);
-        this.keyField.mouseClicked(mouseX, mouseY, mouseButton);
+        if (inside(this.baseUrlField, mouseX, mouseY))
+        {
+            this.baseUrlField.mouseClicked(mouseX, mouseY, mouseButton);
+        }
+        if (inside(this.modelField, mouseX, mouseY))
+        {
+            this.modelField.mouseClicked(mouseX, mouseY, mouseButton);
+        }
+        if (this.keyEditable && inside(this.keyField, mouseX, mouseY))
+        {
+            this.keyField.mouseClicked(mouseX, mouseY, mouseButton);
+        }
 
         if (mouseX >= this.listX && mouseX < this.listX + this.columnW
             && mouseY >= this.listY && mouseY < this.listY + this.listRows * ROW_HEIGHT)
@@ -370,6 +403,12 @@ public class GuiAITaskConfig extends GuiScreen
             int row = (mouseY - this.listY) / ROW_HEIGHT;
             this.selectProvider(this.listScroll + row);
         }
+    }
+
+    private static boolean inside(GuiTextField field, int mouseX, int mouseY)
+    {
+        return mouseX >= field.x && mouseX < field.x + field.width
+            && mouseY >= field.y && mouseY < field.y + field.height;
     }
 
     @Override
@@ -392,7 +431,7 @@ public class GuiAITaskConfig extends GuiScreen
             this.mc.displayGuiScreen(null);
             return;
         }
-        if (this.keyField.textboxKeyTyped(typedChar, keyCode))
+        if (this.keyEditable && this.keyField.textboxKeyTyped(typedChar, keyCode))
         {
             return;
         }

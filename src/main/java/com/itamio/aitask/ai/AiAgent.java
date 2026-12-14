@@ -55,7 +55,7 @@ public final class AiAgent
             }
             catch (Throwable t)
             {
-                chat(server, player, "\u00a7c[AI] error: " + t.getMessage());
+                chat(server, player, "\u00a7c[AI] error: " + AiClient.sanitize(t.getMessage()));
             }
             finally
             {
