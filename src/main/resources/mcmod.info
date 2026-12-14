@@ -1,7 +1,7 @@
 [{
   "modid": "aitask",
   "name": "AI Task",
-  "description": "/aitask: describe what you want in chat and an AI agent explores Minecraft, runs commands through the /command tool and reports back in chat.",
+  "description": "/aitask: describe what you want in chat and an AI agent explores Minecraft, runs commands through the /command tool and reports back in chat. /aitask configure opens an in-game GUI to pick an AI provider (OpenAI, Claude, Gemini, OpenCode, Cline, DeepSeek, GLM, Groq, Mistral, xAI, Moonshot, OpenRouter, Ollama, custom...), paste an API key (masked, show/hide) and set the model.",
   "version": "${version}",
   "mcversion": "${mcversion}",
   "url": "",

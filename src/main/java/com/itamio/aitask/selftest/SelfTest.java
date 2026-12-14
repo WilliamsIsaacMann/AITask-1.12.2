@@ -57,6 +57,31 @@ public final class SelfTest
             ok &= check(details, "file traversal rejected", traversalRejected);
             ok &= check(details, "file delete", "deleted".equals(storage.delete("notes/a.txt")));
 
+            // Provider catalog + wire formats
+            ok &= check(details, "catalog has openai", com.itamio.aitask.ai.ProviderCatalog.exists("openai"));
+            ok &= check(details, "catalog has anthropic", com.itamio.aitask.ai.ProviderCatalog.exists("anthropic"));
+            ok &= check(details, "catalog has gemini", com.itamio.aitask.ai.ProviderCatalog.exists("google"));
+            ok &= check(details, "catalog has opencode", com.itamio.aitask.ai.ProviderCatalog.exists("opencode-go"));
+            ok &= check(details, "catalog has cline", com.itamio.aitask.ai.ProviderCatalog.exists("cline-pass"));
+            ok &= check(details, "catalog has deepseek", com.itamio.aitask.ai.ProviderCatalog.exists("deepseek"));
+            ok &= check(details, "catalog has glm", com.itamio.aitask.ai.ProviderCatalog.exists("zai"));
+            ok &= check(details, "catalog unknown -> custom", "custom".equals(com.itamio.aitask.ai.ProviderCatalog.get("nope").id));
+            ok &= check(details, "wire anthropic", com.itamio.aitask.config.AITaskConfig.wireFormatFor("anthropic", "") == com.itamio.aitask.ai.ProviderCatalog.WireFormat.ANTHROPIC);
+            ok &= check(details, "wire gemini", com.itamio.aitask.config.AITaskConfig.wireFormatFor("google", "") == com.itamio.aitask.ai.ProviderCatalog.WireFormat.GEMINI);
+            ok &= check(details, "wire openai", com.itamio.aitask.config.AITaskConfig.wireFormatFor("openai", "") == com.itamio.aitask.ai.ProviderCatalog.WireFormat.OPENAI);
+            ok &= check(details, "wire custom guesses anthropic", com.itamio.aitask.config.AITaskConfig.wireFormatFor("custom", "https://api.anthropic.com") == com.itamio.aitask.ai.ProviderCatalog.WireFormat.ANTHROPIC);
+
+            // Reply extraction for all three wire formats
+            com.google.gson.JsonObject openAiReply = new com.google.gson.JsonParser().parse(
+                "{\"choices\":[{\"message\":{\"content\":\"hello from openai\"}}]}").getAsJsonObject();
+            ok &= check(details, "extract openai", "hello from openai".equals(com.itamio.aitask.ai.AiClient.extractText(openAiReply)));
+            com.google.gson.JsonObject anthropicReply = new com.google.gson.JsonParser().parse(
+                "{\"content\":[{\"type\":\"text\",\"text\":\"hello from claude\"}]}").getAsJsonObject();
+            ok &= check(details, "extract anthropic", "hello from claude".equals(com.itamio.aitask.ai.AiClient.extractText(anthropicReply)));
+            com.google.gson.JsonObject geminiReply = new com.google.gson.JsonParser().parse(
+                "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"hello from gemini\"}]}}]}").getAsJsonObject();
+            ok &= check(details, "extract gemini", "hello from gemini".equals(com.itamio.aitask.ai.AiClient.extractText(geminiReply)));
+
             if (Boolean.getBoolean("aitask.selftest.ai") && !"public".equals(com.itamio.aitask.config.AITaskConfig.resolveApiKey()))
             {
                 try
@@ -67,8 +92,7 @@ public final class SelfTest
                     prompt.addProperty("content", "Reply with the single word PASS.");
                     messages.add(prompt);
                     com.google.gson.JsonObject response = new com.itamio.aitask.ai.AiClient().chat(messages, null);
-                    com.google.gson.JsonObject answer = response.getAsJsonArray("choices").get(0).getAsJsonObject().getAsJsonObject("message");
-                    String content = answer.has("content") && !answer.get("content").isJsonNull() ? answer.get("content").getAsString() : "";
+                    String content = com.itamio.aitask.ai.AiClient.extractText(response);
                     ok &= check(details, "ai call", !content.isEmpty());
                 }
                 catch (Throwable t)

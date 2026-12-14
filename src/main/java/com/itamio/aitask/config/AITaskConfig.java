@@ -4,6 +4,9 @@ import java.io.File;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.itamio.aitask.ai.ProviderCatalog;
+import com.itamio.aitask.ai.ProviderCatalog.Provider;
+import com.itamio.aitask.ai.ProviderCatalog.WireFormat;
 
 import net.minecraftforge.common.config.Configuration;
 
@@ -35,10 +38,10 @@ public final class AITaskConfig
     {
         config = new Configuration(file);
         config.load();
-        apiKey = config.getString("apiKey", "ai", "", "API key. Empty = OPENCODE_API_KEY / OPENCODE_ZEN_API_KEY env var, then the opencode account on this machine, then the public free-tier key.");
-        provider = config.getString("provider", "ai", "opencode-go", "opencode-go, zen or custom. zen uses https://opencode.ai/zen/v1 (free models work without a key), custom uses baseUrl.");
-        baseUrl = config.getString("baseUrl", "ai", GO_URL, "OpenAI-compatible base URL used when provider=custom (without /chat/completions).");
-        model = config.getString("model", "ai", "subq-savant-1.4-free", "Model id sent to the endpoint, e.g. subq-savant-1.4-free or a zen free model like big-pickle.");
+        apiKey = config.getString("apiKey", "ai", "", "API key. Empty = OPENCODE_API_KEY / OPENCODE_ZEN_API_KEY env var, then the opencode account on this machine, then the public free-tier key. Can also be edited in game with /aitask configure.");
+        provider = config.getString("provider", "ai", "opencode-go", "Provider id from the built-in catalog (opencode-go, opencode, zen, openai, anthropic, google, deepseek, zai, zhipuai, cline-pass, groq, mistral, xai, moonshotai, openrouter, ollama-cloud, ollama-local, lmstudio) or custom. Edit in game with /aitask configure.");
+        baseUrl = config.getString("baseUrl", "ai", GO_URL, "Base URL override. Empty = the selected provider's built-in URL. Used for custom providers.");
+        model = config.getString("model", "ai", "subq-savant-1.4-free", "Model id sent to the endpoint, e.g. subq-savant-1.4-free, gpt-5.4 or claude-sonnet-5-5.");
         reasoningEffort = config.getString("reasoningEffort", "ai", "high", "reasoning_effort sent when the endpoint supports it. Empty = do not send.");
         maxSteps = config.getInt("maxSteps", "ai", 0, 0, 1000000, "Safety cap for the agent loop. 0 = unlimited: the AI keeps going until it stops calling tools (goal reached).");
         timeoutSeconds = config.getInt("timeoutSeconds", "ai", 120, 10, 600, "HTTP and tool timeout.");
@@ -53,17 +56,72 @@ public final class AITaskConfig
         }
     }
 
+    /** The provider preset for the current provider id (never null; unknown ids map to custom). */
+    public static Provider providerPreset()
+    {
+        return ProviderCatalog.get(provider);
+    }
+
+    /** The wire format used to speak to the current provider (custom follows the base URL heuristics). */
+    public static WireFormat wireFormat()
+    {
+        return wireFormatFor(provider, resolveBaseUrl());
+    }
+
+    /** Wire format for an arbitrary provider id / base URL pair (used before values are saved). */
+    public static WireFormat wireFormatFor(String providerId, String url)
+    {
+        Provider preset = ProviderCatalog.get(providerId);
+        if (ProviderCatalog.CUSTOM_ID.equals(preset.id))
+        {
+            return guessWireFormat(url);
+        }
+        return preset.wire;
+    }
+
+    private static WireFormat guessWireFormat(String url)
+    {
+        String lower = url == null ? "" : url.toLowerCase();
+        if (lower.contains("anthropic") || lower.contains("/messages"))
+        {
+            return WireFormat.ANTHROPIC;
+        }
+        if (lower.contains("generativelanguage") || lower.contains("gemini") || lower.contains(":generatecontent"))
+        {
+            return WireFormat.GEMINI;
+        }
+        return WireFormat.OPENAI;
+    }
+
+    /** The model id to send: the configured one, or the provider preset's default when empty. */
+    public static String resolveModel()
+    {
+        String value = model == null ? "" : model.trim();
+        if (!value.isEmpty())
+        {
+            return value;
+        }
+        String preset = providerPreset().defaultModel;
+        return preset == null ? "" : preset;
+    }
+
     public static String resolveBaseUrl()
     {
+        String override = baseUrl == null ? "" : baseUrl.trim();
+        if (!override.isEmpty())
+        {
+            return override;
+        }
+        Provider preset = providerPreset();
+        if (preset.baseUrl != null && !preset.baseUrl.trim().isEmpty())
+        {
+            return preset.baseUrl.trim();
+        }
         if ("zen".equals(provider))
         {
             return ZEN_URL;
         }
-        if ("opencode-go".equals(provider))
-        {
-            return GO_URL;
-        }
-        return baseUrl == null || baseUrl.trim().isEmpty() ? GO_URL : baseUrl.trim();
+        return GO_URL;
     }
 
     public static String resolveApiKey()
@@ -71,6 +129,15 @@ public final class AITaskConfig
         if (apiKey != null && !apiKey.trim().isEmpty())
         {
             return apiKey.trim();
+        }
+        String presetEnv = providerPreset().envVar;
+        if (presetEnv != null && !presetEnv.isEmpty())
+        {
+            String env = System.getenv(presetEnv);
+            if (env != null && !env.trim().isEmpty())
+            {
+                return env.trim();
+            }
         }
         String env = System.getenv("OPENCODE_API_KEY");
         if (env != null && !env.trim().isEmpty())
@@ -88,6 +155,12 @@ public final class AITaskConfig
             return account;
         }
         return "public";
+    }
+
+    /** True when no key is configured anywhere (the request would go out as the public free tier). */
+    public static boolean hasApiKey()
+    {
+        return !"public".equals(resolveApiKey());
     }
 
     /** Reads the "opencode" provider key from the opencode CLI account file, if present. */
@@ -139,21 +212,64 @@ public final class AITaskConfig
     public static void setModel(String value)
     {
         model = value;
-        config.get("ai", "model", "subq-savant-1.4-free").set(value);
-        config.save();
+        write("model", value);
     }
 
     public static void setProvider(String value)
     {
         provider = value;
-        config.get("ai", "provider", "opencode-go").set(value);
-        config.save();
+        write("provider", value);
     }
 
     public static void setBaseUrl(String value)
     {
         baseUrl = value;
-        config.get("ai", "baseUrl", GO_URL).set(value);
-        config.save();
+        write("baseUrl", value);
+    }
+
+    public static void setApiKey(String value)
+    {
+        apiKey = value;
+        write("apiKey", value);
+    }
+
+    /**
+     * Applies every GUI-editable field at once and persists once. The key value
+     * is never logged or echoed back in messages.
+     */
+    public static synchronized void applyEditable(String newApiKey, String newProvider, String newBaseUrl, String newModel)
+    {
+        String safeProvider = newProvider == null || newProvider.trim().isEmpty() ? "opencode-go" : newProvider.trim();
+        if (!ProviderCatalog.exists(safeProvider))
+        {
+            safeProvider = ProviderCatalog.CUSTOM_ID;
+        }
+        apiKey = newApiKey == null ? "" : newApiKey.trim();
+        provider = safeProvider;
+        baseUrl = newBaseUrl == null ? "" : newBaseUrl.trim();
+        model = newModel == null ? "" : newModel.trim();
+        write("apiKey", apiKey);
+        write("provider", provider);
+        write("baseUrl", baseUrl);
+        write("model", model);
+        saveNow();
+    }
+
+    private static void write(String name, String value)
+    {
+        if (config == null)
+        {
+            return;
+        }
+        config.get("ai", name, "").set(value);
+    }
+
+    /** Persists the configuration file if one has been loaded. */
+    public static synchronized void saveNow()
+    {
+        if (config != null)
+        {
+            config.save();
+        }
     }
 }

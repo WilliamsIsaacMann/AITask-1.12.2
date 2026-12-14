@@ -84,15 +84,12 @@ public final class AiAgent
             step++;
             messages = maybeCompact(server, player, client, messages);
             JsonObject response = client.chat(messages, null);
-            JsonArray choices = response.getAsJsonArray("choices");
-            if (choices == null || choices.size() == 0)
+            String content = AiClient.extractText(response);
+            if (content.isEmpty())
             {
                 chat(server, player, "\u00a7c[AI] empty response from model");
                 return;
             }
-            JsonObject choice = choices.get(0).getAsJsonObject().getAsJsonObject("message");
-            String content = choice.has("content") && !choice.get("content").isJsonNull()
-                ? choice.get("content").getAsString() : "";
             messages.add(message("assistant", content));
 
             JsonObject action = parseAction(content);
@@ -208,9 +205,7 @@ public final class AiAgent
             request.add(message("user", rendered));
             chat(server, player, "\u00a77[AI] context half full, summarizing earlier steps...");
             JsonObject response = client.chat(request, null);
-            JsonObject summaryMessage = response.getAsJsonArray("choices").get(0).getAsJsonObject().getAsJsonObject("message");
-            String summary = summaryMessage.has("content") && !summaryMessage.get("content").isJsonNull()
-                ? summaryMessage.get("content").getAsString() : "";
+            String summary = AiClient.extractText(response);
             if (summary.isEmpty())
             {
                 return messages;

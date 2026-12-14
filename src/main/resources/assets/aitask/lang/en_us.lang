@@ -1,5 +1,14 @@
 itemGroup.aitask=AI Task
-command.aitask.usage=/aitask <what you want the AI to do>
+command.aitask.usage=/aitask <what you want the AI to do> | /aitask configure
 command.aitask.running=AI task started...
 command.aitask.busy=An AI task is already running.
-command.command.usage=/command <run|nbt|item|kit> ...
+command.command.usage=/command <run|nbt|item|file> ...
+gui.aitask.config.title=AI Task \u2022 Configuration
+gui.aitask.config.provider=Provider
+gui.aitask.config.baseurl=Base URL
+gui.aitask.config.model=Model
+gui.aitask.config.apikey=API key
+gui.aitask.config.save=Save
+gui.aitask.config.test=Test
+gui.aitask.config.done=Done
+gui.aitask.config.saved=Saved on this server: config/aitask.cfg

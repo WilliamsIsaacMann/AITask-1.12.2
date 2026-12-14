@@ -5,6 +5,14 @@ import org.apache.logging.log4j.Logger;
 import com.itamio.aitask.command.CommandAITask;
 import com.itamio.aitask.command.CommandMcCommand;
 import com.itamio.aitask.config.AITaskConfig;
+import com.itamio.aitask.net.ConfigOpenHandler;
+import com.itamio.aitask.net.ConfigOpenPacket;
+import com.itamio.aitask.net.ConfigResultHandler;
+import com.itamio.aitask.net.ConfigResultPacket;
+import com.itamio.aitask.net.ConfigSaveHandler;
+import com.itamio.aitask.net.ConfigSavePacket;
+import com.itamio.aitask.net.ConfigTestHandler;
+import com.itamio.aitask.net.ConfigTestPacket;
 import com.itamio.aitask.net.LongChatHandler;
 import com.itamio.aitask.net.LongChatPacket;
 import com.itamio.aitask.proxy.CommonProxy;
@@ -41,6 +49,10 @@ public class AITaskMod
         AITaskConfig.load(event.getSuggestedConfigurationFile());
         NETWORK = NetworkRegistry.INSTANCE.newSimpleChannel(Tags.MOD_ID);
         NETWORK.registerMessage(LongChatHandler.class, LongChatPacket.class, 0, Side.SERVER);
+        NETWORK.registerMessage(ConfigOpenHandler.class, ConfigOpenPacket.class, 1, Side.CLIENT);
+        NETWORK.registerMessage(ConfigSaveHandler.class, ConfigSavePacket.class, 2, Side.SERVER);
+        NETWORK.registerMessage(ConfigTestHandler.class, ConfigTestPacket.class, 3, Side.SERVER);
+        NETWORK.registerMessage(ConfigResultHandler.class, ConfigResultPacket.class, 4, Side.CLIENT);
         proxy.preInit(event);
     }
 
