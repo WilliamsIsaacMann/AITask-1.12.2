@@ -1,5 +1,7 @@
 # AI Task (`aitask`)
 
+Default model: **`beam-contributor`** on **OpenCode Go** (`https://opencode.ai/inference/go/openai/v1`, free tier). Version 1.1.2 migrates older configs that still name `subq-savant-1.4-free`.
+
 An AI agent inside Minecraft 1.12.2 Forge. Type `/aitask <what you want>` in chat and the agent explores your world, runs commands through its `/command` tool, and reports back in chat.
 
 ```
@@ -73,7 +75,7 @@ The HTTP client speaks three protocols behind one interface:
 | --- | --- | --- |
 | `provider` | `opencode-go` | A provider id from the catalog (`opencode-go`, `opencode`, `zen`, `openai`, `anthropic`, `google`, `deepseek`, `zai`, `zhipuai`, `cline-pass`, `groq`, `mistral`, `xai`, `moonshotai`, `openrouter`, `ollama-cloud`, `ollama-local`, `lmstudio`) or `custom` (uses `baseUrl`). |
 | `baseUrl` | empty | Overrides the provider preset's URL. Used for custom providers. |
-| `model` | `subq-savant-1.4-free` | Any model id the endpoint serves. Zen free models (e.g. `big-pickle`) rotate periodically. |
+| `model` | `beam-contributor` | Any model id the endpoint serves. `beam-contributor` is the free OpenCode Go default; old `subq-savant-1.4-free` configs migrate automatically. Zen free models (e.g. `big-pickle`) rotate periodically. |
 | `apiKey` | empty | Your key. Empty falls back to the resolution order below. |
 | `reasoningEffort` | `high` | `reasoning_effort` sent when supported (retried without it on HTTP 400). Empty disables. |
 | `maxSteps` | `0` | Safety cap for the agent loop. `0` = unlimited. |
@@ -97,7 +99,7 @@ With `provider=zen`, free models work without any key. For OpenCode Go (or paid 
 ### Getting a key
 
 - Use your **opencode Zen account/key** from https://opencode.ai (model ids such as `big-pickle` are free).
-- Use an **OpenCode Go** key with `provider=opencode-go` and the model you subscribed to (e.g. `subq-savant-1.4-free`).
+- Use an **OpenCode Go** key with `provider=opencode-go` and the model you subscribed to (the free default is `beam-contributor`).
 
 Nothing about your key is stored by the mod: it is read from the places above at request time.
 

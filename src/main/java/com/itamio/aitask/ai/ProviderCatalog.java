@@ -94,8 +94,8 @@ public final class ProviderCatalog
     {
         List<Provider> list = new ArrayList<Provider>();
         // Endpoints verified against models.dev (api field) and each provider's docs.
-        list.add(new Provider("opencode-go", "OpenCode Go", "https://opencode.ai/inference/go/openai/v1", WireFormat.OPENAI, "subq-savant-1.4-free", "OPENCODE_API_KEY", true));
-        list.add(new Provider("opencode", "OpenCode", "https://opencode.ai/inference/openai/v1", WireFormat.OPENAI, "subq-savant-1.4-free", "OPENCODE_API_KEY", true));
+        list.add(new Provider("opencode-go", "OpenCode Go", "https://opencode.ai/inference/go/openai/v1", WireFormat.OPENAI, "beam-contributor", "OPENCODE_API_KEY", true));
+        list.add(new Provider("opencode", "OpenCode", "https://opencode.ai/inference/openai/v1", WireFormat.OPENAI, "beam-contributor", "OPENCODE_API_KEY", true));
         list.add(new Provider("zen", "OpenCode Zen", "https://opencode.ai/zen/v1", WireFormat.OPENAI, "big-pickle", "OPENCODE_ZEN_API_KEY", false));
         list.add(new Provider("openai", "OpenAI / ChatGPT", "https://api.openai.com/v1", WireFormat.OPENAI, "gpt-5.4", "OPENAI_API_KEY", true));
         list.add(new Provider("anthropic", "Anthropic / Claude", "https://api.anthropic.com", WireFormat.ANTHROPIC, "claude-sonnet-5-5", "ANTHROPIC_API_KEY", true));

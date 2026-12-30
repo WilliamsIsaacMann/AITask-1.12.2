@@ -14,13 +14,15 @@ public final class AITaskConfig
 {
     public static final String GO_URL = "https://opencode.ai/inference/go/openai/v1";
     public static final String ZEN_URL = "https://opencode.ai/zen/v1";
+    public static final String DEFAULT_MODEL = "beam-contributor";
+    public static final String LEGACY_DEFAULT_MODEL = "subq-savant-1.4-free";
 
     public static Configuration config;
 
     public static String apiKey = "";
     public static String provider = "opencode-go";
     public static String baseUrl = GO_URL;
-    public static String model = "subq-savant-1.4-free";
+    public static String model = DEFAULT_MODEL;
     public static String reasoningEffort = "high";
     public static int maxSteps = 0;
     public static int timeoutSeconds = 120;
@@ -47,7 +49,13 @@ public final class AITaskConfig
             baseUrl = "";
             config.get("ai", "baseUrl", "").set("");
         }
-        model = config.getString("model", "ai", "subq-savant-1.4-free", "Model id sent to the endpoint, e.g. subq-savant-1.4-free, gpt-5.4 or claude-sonnet-5-5.");
+        model = config.getString("model", "ai", DEFAULT_MODEL, "Model id sent to the endpoint. The free OpenCode Go default is beam-contributor; other examples: gpt-5.4, claude-sonnet-5-5.");
+        // Migrate the old 1.0/1.1 default (subq-savant-1.4-free) to the free OpenCode Go model beam-contributor.
+        if (LEGACY_DEFAULT_MODEL.equals(model) || LEGACY_DEFAULT_MODEL.equals(model.trim()))
+        {
+            model = DEFAULT_MODEL;
+            config.get("ai", "model", DEFAULT_MODEL).set(model);
+        }
         reasoningEffort = config.getString("reasoningEffort", "ai", "high", "reasoning_effort sent when the endpoint supports it. Empty = do not send.");
         maxSteps = config.getInt("maxSteps", "ai", 0, 0, 1000000, "Safety cap for the agent loop. 0 = unlimited: the AI keeps going until it stops calling tools (goal reached).");
         timeoutSeconds = config.getInt("timeoutSeconds", "ai", 120, 10, 600, "HTTP and tool timeout.");

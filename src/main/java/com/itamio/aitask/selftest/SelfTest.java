@@ -62,6 +62,8 @@ public final class SelfTest
             ok &= check(details, "catalog has anthropic", com.itamio.aitask.ai.ProviderCatalog.exists("anthropic"));
             ok &= check(details, "catalog has gemini", com.itamio.aitask.ai.ProviderCatalog.exists("google"));
             ok &= check(details, "catalog has opencode", com.itamio.aitask.ai.ProviderCatalog.exists("opencode-go"));
+            ok &= check(details, "opencode-go default model is beam-contributor", "beam-contributor".equals(com.itamio.aitask.ai.ProviderCatalog.get("opencode-go").defaultModel));
+            ok &= check(details, "config default model is beam-contributor", "beam-contributor".equals(com.itamio.aitask.config.AITaskConfig.DEFAULT_MODEL));
             ok &= check(details, "catalog has cline", com.itamio.aitask.ai.ProviderCatalog.exists("cline-pass"));
             ok &= check(details, "catalog has deepseek", com.itamio.aitask.ai.ProviderCatalog.exists("deepseek"));
             ok &= check(details, "catalog has glm", com.itamio.aitask.ai.ProviderCatalog.exists("zai"));
